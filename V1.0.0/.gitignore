@@ -1,0 +1,16 @@
+# 编译产物
+build/
+*.class
+
+# 运行时数据（含账户哈希与服务时长，不应提交）
+data/accounts.json
+data/usage.json
+
+# 启动时生成的二维码
+qr.png
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.log

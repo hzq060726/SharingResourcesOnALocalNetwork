@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  局域网文件共享 · Java 版 V1.0.0 —— 页面结构（index.html）
+
+  【这个文件是做什么的】
+  整个网页的“骨架”：定义登录页、主界面、各种弹层里有哪些元素。
+  它本身不含逻辑，样式在 style.css，交互在 app.js。
+
+  【在项目中的位置】
+  位于 web/ 目录，通常由 Java 服务端作为静态资源返回给浏览器。
+  页面底部通过 <script> 引入 app.js，脚本会按 id 查找这里的元素。
+
+  【主要区块概览】
+  1. 登录 / 注册页       2. 强制改密弹层
+  3. 主应用（页头、路径栏、搜索栏、文件区、加载/空状态）
+  4. 文件预览弹层         5. 账户面板弹层
+  6. 设备暂停全屏遮罩     7. Toast 提示      8. 脚本引入
+
+  【与后端的交互】
+  页面本身不直接访问数据库；所有数据由 app.js 通过
+  /api/auth/*、/api/list、/api/search、/api/usage、/api/device/me
+  以及 /files/... 等 HTTP 接口获取，返回格式为 JSON。
+
+  【属性小贴士】
+  · data-*：开发者自定义属性，浏览器不解释，app.js 通过 dataset 读取。
+  · aria-*：无障碍属性，供屏幕阅读器识别控件含义；本页未使用，
+    图标按钮改用 title 属性提供文字提示。
+  · defer：加在 <script> 上可让脚本在 HTML 解析完后再按顺序执行；
+    本页脚本放在 </body> 前，效果类似，因此未加 defer。
+  ============================================================
+-->
+<!-- lang="zh-CN" 告诉浏览器/搜索引擎页面主要语言是简体中文。 -->
+<html lang="zh-CN">
+<head>
+<!--
+  head 区域存放“给浏览器看”的信息（元数据），不会直接显示在页面上。
+  类比 Java Web 中响应头 + 页面配置，而不是页面正文。
+-->
+<!-- charset 声明文件编码为 UTF-8，避免中文乱码；必须尽量靠前。 -->
+<meta charset="UTF-8">
+<!--
+  viewport 控制移动端布局：
+  width=device-width  —— 页面宽度跟随设备屏幕宽度（而不是固定 980px）
+  initial-scale=1.0   —— 初始缩放比例为 1
+  maximum-scale=1.0、user-scalable=no —— 禁止用户双指缩放
+  （移动端优先设计，类似 Android 的屏幕适配配置）
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<!-- theme-color 指定手机浏览器地址栏的强调色（Android Chrome 等支持）。 -->
+<meta name="theme-color" content="#0f172a">
+<!-- 浏览器标签页标题；app.js 登录后会动态修改它。 -->
+<title>📁 局域网文件共享 · Java 版 V1.0.0</title>
+<!--
+  引入外部样式表。?v=1 是“版本查询参数”，用于让浏览器在发版后
+  重新下载 CSS（缓存刷新技巧），不影响实际请求的文件路径。
+-->
+<link rel="stylesheet" href="/static/style.css?v=1">
+</head>
+<body>
+
+<!-- ══════════════ 登录 / 注册页 ══════════════ -->
+<!--
+  auth-page：未登录时显示的全屏登录页。
+  id="authPage" 被 app.js 缓存，登录成功后会被隐藏（display:none）。
+  布局（居中卡片、深色背景）由 style.css 的 .auth-page / .auth-card 控制。
+-->
+<div class="auth-page" id="authPage">
+  <div class="auth-card">
+    <div class="auth-logo">📁</div>
+    <h1 class="auth-title">局域网文件共享</h1>
+    <div class="auth-subtitle">Local File Server · Java <span class="version-tag">V1.0.0</span></div>
+
+    <!-- 登录表单 -->
+    <!--
+      form 的 submit 事件由 app.js 监听：点击“登录”或在输入框按回车都会触发。
+      autocomplete="off" 关闭浏览器自动填充（登录页通常不希望记住旧输入）。
+    -->
+    <form id="loginForm" autocomplete="off">
+      <!-- .field 是“标签 + 输入框”的一行；label 的 for 与 input 的 id 对应。 -->
+      <div class="field">
+        <label for="loginUser">账号</label>
+        <!--
+          required 是 HTML5 内置校验：为空时浏览器会阻止提交。
+          autocomplete="username" 提示浏览器这是用户名字段，便于密码管理器识别。
+        -->
+        <input type="text" id="loginUser" placeholder="请输入账号" required autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="loginPass">密码</label>
+        <!--
+          pass-wrap 使用相对定位，内部的眼睛按钮用绝对定位放在输入框右侧。
+        -->
+        <div class="pass-wrap">
+          <!-- type="password" 会把字符显示为圆点；app.js 可切换成 text 显示明文。 -->
+          <input type="password" id="loginPass" placeholder="请输入密码" required autocomplete="current-password">
+          <!--
+            type="button" 很关键：如果省略，按钮在 form 中默认是 submit，
+            点击眼睛会直接提交表单。tabindex="-1" 让它不进入 Tab 焦点顺序。
+          -->
+          <button type="button" class="pass-toggle" id="toggleLoginPass" tabindex="-1">👁</button>
+        </div>
+      </div>
+      <!-- type="submit" 触发表单的 submit 事件，由 app.js 执行登录。 -->
+      <button type="submit" class="btn-primary" id="loginBtn">登 录</button>
+      <!-- 空的错误提示容器，登录失败时 app.js 写入文字。 -->
+      <div class="auth-error" id="loginError"></div>
+    </form>
+
+    <div class="auth-divider"><span>或</span></div>
+
+    <!-- 注册暂未开放：点击只切换下方提示的显示/隐藏。 -->
+    <button class="btn-ghost" id="btnShowRegister">注册新账户</button>
+    <div class="register-tip" id="registerTip" style="display:none">
+      ℹ️ 注册功能将在后续版本开放，当前请使用管理员分配的账号登录。
+    </div>
+
+    <!-- 扫码免密登录提示（Java 版新增） -->
+    <!--
+      纯说明区块：告知用户可以用手机扫描管理控制台的二维码进入。
+      真正的扫码逻辑在 app.js 的 tryQrLogin()：读取地址栏 ?qr=... 后换取会话。
+    -->
+    <div class="qr-tip">
+      <div class="qr-tip-icon">📱</div>
+      <div class="qr-tip-text">
+        <b>扫码免密登录</b><br>
+        电脑端管理控制台会显示二维码，手机扫描后直接进入，无需输入账号密码。
+      </div>
+    </div>
+
+    <!-- 服务计时（登录/注册下方） -->
+    <!--
+      app.js 的 setUsageTexts() 会实时写入下面几个 span：
+      usageSession/usageTotal 是本次上线与累计服务时长；
+      usageSessionCal/usageTotalCal 是折算后的“日历时长”（如“约 3 天”）。
+      usagePanel 的 title 属性也会被更新，鼠标悬停可看到合并说明。
+    -->
+    <div class="usage-panel" id="usagePanel">
+      <div class="usage-row">
+        <span class="usage-label">本次服务上线累计</span>
+        <span class="usage-value" id="usageSession">--:--:--</span>
+        <span class="usage-cal" id="usageSessionCal"></span>
+      </div>
+      <div class="usage-row">
+        <span class="usage-label">已提供服务</span>
+        <span class="usage-value" id="usageTotal">--:--:--</span>
+        <span class="usage-cal" id="usageTotalCal"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ 强制改密弹层 ══════════════ -->
+<!--
+  modal-mask：全屏半透明遮罩，铺满视口并让内部卡片居中（CSS flex）。
+  初始 style="display:none" 隐藏，由 app.js 的 openChangePwd() 改成 flex 显示。
+  首次登录 must_change_password 为真时强制弹出；也用于用户主动改密。
+-->
+<div class="modal-mask" id="changePwdMask" style="display:none">
+  <div class="modal-card">
+    <h2 class="modal-title">🔐 首次登录，请修改密码</h2>
+    <!-- 这段说明文字会被 app.js 根据“强制/非强制”改写成不同内容。 -->
+    <p class="modal-desc">为了安全，管理员初始密码必须修改后才能使用。新密码长度 8~64 位。</p>
+    <div class="field">
+      <label for="newPwd1">新密码</label>
+      <div class="pass-wrap">
+        <input type="password" id="newPwd1" placeholder="8~64 位">
+        <!--
+          data-target 是自定义属性（不会影响浏览器行为），值为要控制的输入框 id。
+          app.js 用 querySelectorAll(".pass-toggle[data-target]") 批量绑定，
+          通过 b.dataset.target 读取它，实现“一个按钮控制一个输入框”。
+        -->
+        <button type="button" class="pass-toggle" data-target="newPwd1">👁</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="newPwd2">确认新密码</label>
+      <div class="pass-wrap">
+        <input type="password" id="newPwd2" placeholder="再次输入新密码">
+        <button type="button" class="pass-toggle" data-target="newPwd2">👁</button>
+      </div>
+    </div>
+    <!-- 该按钮不是 form 的 submit，由 app.js 的 click 监听器处理。 -->
+    <button class="btn-primary" id="btnChangePwd">确认修改</button>
+    <div class="auth-error" id="changePwdError"></div>
+  </div>
+</div>
+
+<!-- ══════════════ 主应用 ══════════════ -->
+<!--
+  app：登录成功后的主界面，初始 display:none，由 app.js 的 showApp() 显示。
+  整体是纵向 flex 布局：页头固定、中间内容自适应撑满（.main flex:1）。
+-->
+<div class="app" id="app" style="display:none">
+  <!-- 页头：吸顶（position:sticky）并带毛玻璃背景，滚动时始终可见。 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <!-- 返回按钮：初始隐藏，进入子目录/搜索时由 app.js 显示。 -->
+      <button class="icon-btn" id="btnBack" title="返回上一级" style="display:none">‹</button>
+      <!-- 面包屑容器：app.js 会动态插入“🏠 首页 › 子目录”等 span。 -->
+      <div class="breadcrumb" id="breadcrumb"></div>
+      <button class="icon-btn" id="btnSearch" title="搜索">🔍</button>
+      <button class="icon-btn" id="btnView" title="切换视图">▦</button>
+      <button class="icon-btn" id="btnUser" title="账户">👤</button>
+    </div>
+    <!-- 标题栏计时（实时刷新） -->
+    <!-- 与登录页计时同源，数据每秒由 /api/usage 更新。 -->
+    <div class="usage-bar">
+      <span>本次上线 <b id="barSession">--:--:--</b></span>
+      <span class="dot">·</span>
+      <span>已提供服务 <b id="barTotal">--:--:--</b></span>
+    </div>
+  </header>
+
+  <!-- 当前完整路径（服务端返回的绝对路径），由 renderPathbar() 填充。 -->
+  <div class="pathbar" id="pathbar"></div>
+
+  <!-- 搜索框 -->
+  <!-- 默认隐藏；点放大镜后显示，输入时 350ms 防抖调用 /api/search。 -->
+  <div class="searchbar" id="searchbar" style="display:none">
+    <input type="text" id="searchInput" placeholder="输入文件名关键词，搜索整个共享目录…" autocomplete="off">
+    <button class="icon-btn" id="btnSearchClose">✕</button>
+  </div>
+
+  <!--
+    main：文件/文件夹列表的容器。app.js 通过 innerHTML 清空并重建内容，
+    对应 CSS 的 .main（最大宽度 1000px 居中、底部留白）。
+  -->
+  <main id="main" class="main"></main>
+
+  <!-- 加载状态：请求目录时显示转圈，请求结束由 showLoading(false) 隐藏。 -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div>加载中…</div>
+  </div>
+  <!-- 空目录提示：没有子项时显示；搜索无结果时也会复用它并改写文字。 -->
+  <div class="empty" id="empty" style="display:none">
+    <div class="empty-icon">📂</div>
+    <div>此目录为空</div>
+  </div>
+</div>
+
+<!-- ══════════════ 文件预览弹层 ══════════════ -->
+<!--
+  overlay：全屏黑底预览层（z-index 200，高于主界面、低于弹窗/Toast）。
+  openPreview() 会根据文件类型往 overlayBody 里放 img/video/audio/文本；
+  closePreview() 会隐藏并暂停媒体播放。
+-->
+<div class="overlay" id="overlay" style="display:none">
+  <div class="overlay-top">
+    <div class="overlay-title" id="overlayTitle"></div>
+    <button class="icon-btn" id="btnClosePreview">✕</button>
+  </div>
+  <!-- 预览内容容器：动态插入媒体元素或文本视图。 -->
+  <div class="overlay-body" id="overlayBody"></div>
+  <!-- 操作按钮容器：动态插入“下载”“新窗口播放”链接。 -->
+  <div class="overlay-actions" id="overlayActions"></div>
+</div>
+
+<!-- ══════════════ 账户面板弹层 ══════════════ -->
+<!--
+  点右上角头像触发：app.js 先请求 /api/auth/me 获取最新角色，
+  再填入 userName/userRole 并显示本面板。
+  扫码访客会隐藏“修改密码”按钮、显示 guestTip。
+-->
+<div class="modal-mask" id="userMask" style="display:none">
+  <div class="modal-card">
+    <div class="user-head">
+      <span class="user-avatar">👤</span>
+      <div>
+        <div class="user-name" id="userName">-</div>
+        <div class="user-role" id="userRole">-</div>
+      </div>
+    </div>
+    <!-- 仅扫码访客显示；普通账号保持隐藏。 -->
+    <div class="guest-tip" id="guestTip" style="display:none">
+      📱 你是通过二维码扫码进入的访客，无需密码，也无需修改密码。
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="btnOpenChangePwd">🔑 修改密码</button>
+      <button class="btn-danger" id="btnLogout">🚪 退出登录</button>
+    </div>
+    <!-- 注：此容器 id 为 logoutError，但当前 app.js 未使用它。 -->
+    <div class="auth-error" id="logoutError"></div>
+  </div>
+</div>
+
+<!-- 设备被暂停时的全屏提示（Java 版新增） -->
+<!--
+  paused-mask：z-index 900，几乎盖住所有内容。
+  服务端返回 HTTP 423 时由 showPaused() 显示；
+  checkPausedResume() 每 2 秒轮询 /api/device/me，恢复后自动隐藏。
+-->
+<div class="paused-mask" id="pausedMask" style="display:none">
+  <div class="paused-card">
+    <div class="paused-icon">⏸</div>
+    <h2>设备已被管理员暂停</h2>
+    <p id="pausedMsg">管理控制台已暂停此设备的访问。</p>
+    <p class="paused-hint">恢复后页面会自动继续，无需手动刷新。</p>
+  </div>
+</div>
+
+<!-- 提示 Toast -->
+<!-- 全局轻提示：由 app.js 的 toast() 写入文字并显示约 2.2 秒。 -->
+<div class="toast" id="toast" style="display:none"></div>
+
+<!--
+  引入页面逻辑脚本。
+  src 使用 /static/ 前缀，由 Java 服务端把 web 目录映射为静态资源。
+  ?v=1 同样是版本参数，用于绕过旧缓存。
+  脚本放在 </body> 前：此时上面的 DOM 已解析完成，app.js 能查到所有元素。
+  若放在 <head> 则需要加 defer（延迟到文档解析完再执行）。
+-->
+<script src="/static/app.js?v=1"></script>
+</body>
+</html>

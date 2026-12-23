@@ -1,0 +1,1031 @@
+/* ============================================================
+   局域网文件共享 · Java 版 V1.0.0 - 现代化移动端优先样式
+
+   【这个文件是做什么的】
+   控制 index.html 中所有元素的“外观”：颜色、间距、尺寸、布局、
+   动画和响应式规则。可以类比 JavaFX 的 CSS / Android 的 themes.xml。
+   它不改变 DOM 结构，也不包含任何逻辑。
+
+   【在项目中的位置】
+   位于 web/ 目录，由 index.html 的 <link> 引入。
+   HTML 负责“有哪些元素”，本文件负责“长什么样、怎么排列”，
+   app.js 负责“何时显示/隐藏、内容如何变化”。
+
+   【主要区块概览】
+   1. 全局变量、重置与基础排版
+   2. 登录页（卡片、表单、密码显隐、按钮、分隔线、服务计时）
+   3. 通用弹层（强制改密 / 账户面板）
+   4. 主应用（吸顶页头、面包屑、路径栏、搜索栏）
+   5. 目录卡片、文件网格、文件列表、搜索结果
+   6. 文件预览覆盖层与 Toast、加载动画
+   7. 响应式媒体查询、Java 版新增（扫码提示/访客提示/暂停遮罩）
+
+   【设计语言】
+   深色背景 + 玻璃拟态（半透明 + backdrop-filter 模糊）
+   + 蓝紫/青色渐变强调 + 柔和圆角与大阴影。
+   ============================================================ */
+
+/*
+  :root 代表文档根元素 <html>。在这里定义的 --xxx 是 CSS 自定义属性
+  （CSS 变量），类似 Java 里的全局常量；其他规则用 var(--bg) 引用。
+  好处：改一处即可全站生效，且变量可以参与渐变等计算。
+*/
+:root {
+  --bg: #0f172a;
+  --bg-soft: #111c33;
+  --card: rgba(30, 41, 59, 0.75);
+  --card-solid: #1e293b;
+  --card-hover: #26344d;
+  --border: rgba(148, 163, 184, 0.16);
+  --accent: #6366f1;
+  --accent2: #22d3ee;
+  --gradient: linear-gradient(135deg, #6366f1, #22d3ee);
+  --text: #e2e8f0;
+  --text-dim: #94a3b8;
+  --success: #34d399;
+  --danger: #f87171;
+  --warn: #fbbf24;
+  --radius: 14px;
+  --topbar-h: 54px;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+/*
+  * 通配选择器：作用于所有元素。
+  清除浏览器默认的 margin/padding（不同浏览器默认值不同，先归零更可控）。
+  box-sizing: border-box 让 width 包含 padding 和 border，
+  类似 Java 布局中“尺寸含内边距”，避免加 padding 后元素被撑大。
+*/
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/*
+  html/body 撑满视口高度，并设置字体与页面背景。
+  font-family 是“字体栈”：浏览器从左到右找第一个可用字体，
+  优先系统字体（-apple-system 等），最后回退到无衬线字体。
+  background 用了“径向渐变 + 纯色”两层：
+  右上角偏亮的蓝色光晕，下面是深色底，营造空间感。
+  -webkit-tap-highlight-color: transparent 去掉手机点击时的蓝色高亮块。
+*/
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+               "Microsoft YaHei", Roboto, sans-serif;
+  background: radial-gradient(1100px 600px at 15% -10%, #1e2b4d 0%, var(--bg) 55%),
+              var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
+  button/input 默认使用系统字体，不一定继承 body 字体；
+  显式 inherit 让表单控件与页面字体一致。
+  cursor: pointer 让鼠标悬停按钮时显示“小手”，提示可点击。
+*/
+button { font-family: inherit; cursor: pointer; }
+input { font-family: inherit; }
+
+/* ============================================================
+   登录页
+   ============================================================ */
+/*
+  登录页是最外层全屏容器。
+  布局思路：display:flex + align-items:center + justify-content:center
+  让登录卡片在水平和垂直方向都居中（类似 Java 的 BorderLayout 居中，
+  但 flex 只需三行）。
+  min-height:100vh 保证至少铺满一屏；内容更高时自然撑开。
+*/
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+/*
+  登录卡片：白（深色）玻璃面板。
+  max-width:400px 限制桌面端不要太宽，移动端 width:100% 自适应。
+  backdrop-filter 对元素背后的内容做模糊，产生“毛玻璃”效果；
+  -webkit- 前缀用于兼容 Safari 旧版本。
+  box-shadow 用变量统一阴影，增加悬浮层次。
+*/
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: rgba(23, 33, 56, 0.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 30px 24px 22px;
+  box-shadow: var(--shadow);
+}
+/*
+  登录卡片头部：大图标、主标题、副标题、版本徽章。
+  drop-shadow 是滤镜阴影（会跟随图形轮廓），与 box-shadow（盒子矩形）
+  不同，用在 emoji 上效果更自然。
+*/
+.auth-logo {
+  font-size: 44px;
+  text-align: center;
+  filter: drop-shadow(0 6px 14px rgba(99, 102, 241, 0.45));
+}
+.auth-title {
+  text-align: center;
+  font-size: 22px;
+  margin-top: 8px;
+  letter-spacing: 1px;
+}
+.auth-subtitle {
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 13px;
+  margin: 6px 0 22px;
+}
+/*
+  版本徽章：inline-block 才能设置 padding 和圆角；
+  inline 元素默认不能设置宽高/上下内边距。
+*/
+.version-tag {
+  display: inline-block;
+  background: var(--gradient);
+  color: #fff;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+/*
+  表单行：label 在上、input 在下，整体留出下边距。
+  label 用 display:block 独占一行（inline 元素默认不会换行）。
+*/
+.field { margin-bottom: 14px; }
+.field label {
+  display: block;
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+/*
+  输入框：宽度铺满、固定高度、圆角、半透明深色背景。
+  outline:none 去掉浏览器默认的聚焦外框，改为下面自定义的
+  border-color + box-shadow 光晕（更符合整体风格）。
+  transition 让边框和阴影在 0.15s 内平滑变化，而不是瞬间跳变。
+*/
+.field input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.6);
+  color: var(--text);
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+/* :focus 是伪类，表示元素获得焦点（用户正在输入）。 */
+.field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+}
+/*
+  密码框外层相对定位；内部眼睛按钮绝对定位。
+  这是常见做法：父元素 position:relative 作为“定位参照系”，
+  子元素 position:absolute + right/top 即可精确贴在输入框右侧。
+  输入框右侧多留 46px，避免文字被按钮遮住。
+*/
+.pass-wrap { position: relative; }
+.pass-wrap input { padding-right: 46px; }
+.pass-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  /* translateY(-50%) 把按钮自身高度的一半向上移，实现真正的垂直居中。 */
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* :active 表示鼠标按下/手指按住时的状态。 */
+.pass-toggle:active { background: var(--card-hover); }
+
+/*
+  主按钮：渐变背景 + 阴影。
+  transition 让按下时缩放和亮度变化更自然。
+  scale(0.97) 让按钮轻微缩小，形成“按压”反馈。
+*/
+.btn-primary {
+  width: 100%;
+  height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: var(--gradient);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  transition: transform 0.12s, filter 0.15s;
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.35);
+}
+.btn-primary:active { transform: scale(0.97); filter: brightness(1.1); }
+/* :disabled 伪类：登录请求进行中按钮被禁用时降低透明度。 */
+.btn-primary:disabled { opacity: 0.6; }
+
+/* 次要按钮（描边、透明底），用于“注册”“修改密码”等非主操作。 */
+.btn-ghost {
+  width: 100%;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  transition: background 0.15s;
+}
+.btn-ghost:active { background: var(--card-hover); }
+
+/* 危险按钮（红色系），用于“退出登录”等需要提醒的操作。 */
+.btn-danger {
+  width: 100%;
+  height: 44px;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  border-radius: 12px;
+  background: rgba(248, 113, 113, 0.12);
+  color: var(--danger);
+  font-size: 14px;
+}
+.btn-danger:active { background: rgba(248, 113, 113, 0.25); }
+
+/*
+  错误提示：固定最小高度 18px，即使没有文字也占位，
+  这样出现错误时页面不会突然跳动（减少布局抖动 CLS）。
+*/
+.auth-error {
+  color: var(--danger);
+  font-size: 13px;
+  margin-top: 10px;
+  text-align: center;
+  min-height: 18px;
+}
+/*
+  “或”分隔线：flex 让中间文字与两侧横线在同一行。
+  ::before / ::after 是伪元素——不写在 HTML 里的虚拟子元素，
+  这里用 content:"" + flex:1 生成左右两条自动延伸的细线。
+*/
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-dim);
+  font-size: 12px;
+  margin: 14px 0;
+}
+.auth-divider::before, .auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.register-tip {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--warn);
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* 登录页服务计时面板 */
+/*
+  用虚线上边框与上方表单分隔；padding-top 留出呼吸空间。
+  计时数字使用等宽数字（tabular-nums），避免每秒变化时宽度跳动。
+*/
+.usage-panel {
+  margin-top: 22px;
+  border-top: 1px dashed var(--border);
+  padding-top: 14px;
+}
+/*
+  flex-wrap:wrap 允许内容换行：窄屏时“日历说明”会掉到下一行。
+  align-items:baseline 让文字按基线对齐（比 center 更适合文字混排）。
+*/
+.usage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+/* flex:1 让标签占据剩余空间，把数值推到右侧；min-width 防止挤压过度。 */
+.usage-label { color: var(--text-dim); flex: 1; min-width: 130px; }
+.usage-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--accent2);
+  letter-spacing: 1px;
+}
+/* width:100% 强制日历说明独占一行并右对齐。 */
+.usage-cal { color: var(--text-dim); font-size: 12px; width: 100%; text-align: right; }
+
+/* ============================================================
+   弹层（强制改密 / 账户面板）
+   ============================================================ */
+/*
+  遮罩层：
+  position:fixed 相对浏览器窗口定位，页面滚动也不会动；
+  inset:0 等价于 top/right/bottom/left 都为 0，铺满整个视口；
+  z-index:400 控制层叠顺序——数值越大越靠上。
+  这里 400 高于预览层 200，低于暂停遮罩 900 和 Toast 500。
+  display:flex 让内部卡片水平垂直居中。
+*/
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+/*
+  弹窗卡片：宽度自适应但有最大宽度；超出小屏时仍保留 20px 边距。
+  animation: pop 0.22s ease-out 引用下面的 @keyframes，
+  打开时播放一次“由小变大 + 淡入”的动画。
+*/
+.modal-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--card-solid);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px 20px;
+  box-shadow: var(--shadow);
+  animation: pop 0.22s ease-out;
+}
+/*
+  @keyframes 定义动画关键帧：
+  from 是起始状态（缩小到 92% 且透明），to 是结束状态（原始大小、不透明）。
+  浏览器会在两者之间自动补间。
+*/
+@keyframes pop {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+/* 弹窗标题与说明文字：居中排版，说明文字用次要色和较大行高。 */
+.modal-title { font-size: 18px; text-align: center; margin-bottom: 8px; }
+.modal-desc {
+  font-size: 13px;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.6;
+  margin-bottom: 18px;
+}
+/* 账户面板头部：头像 + 用户名/角色横向排列。 */
+.user-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+/* 圆形头像：border-radius:50% 把方块变成圆；flex 让 emoji 居中。 */
+.user-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+}
+.user-name { font-size: 17px; font-weight: 700; }
+.user-role { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+/* 操作按钮纵向排列，每个按钮占满一行。 */
+.modal-actions { display: flex; flex-direction: column; gap: 10px; }
+
+/* ============================================================
+   主应用
+   ============================================================ */
+/*
+  主界面纵向排列：页头在上，main 用 flex:1 占据剩余高度，
+  这样内容少时页脚区域也不会塌陷、背景始终铺满。
+*/
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+
+/*
+  页头吸顶：
+  position:sticky + top:0 让元素在滚动到顶部时“粘住”，
+  既保留在文档流中占位，又能固定在视口顶部（比 fixed 更适合这种场景）。
+  z-index:100 保证它盖在文件列表上方，不被内容穿过。
+  半透明背景 + blur 形成毛玻璃，滚动时内容在下面若隐若现。
+*/
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+/*
+  页头内层：固定高度、flex 横排。
+  gap 统一设置子元素间距，比给每个子元素写 margin 更整洁。
+*/
+.topbar-inner {
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+}
+/*
+  面包屑占据剩余宽度（flex:1），空间不足时用省略号截断。
+  white-space:nowrap 禁止换行；overflow:hidden 裁掉超出部分；
+  text-overflow:ellipsis 在末尾显示“...”。三者通常配合使用。
+*/
+.breadcrumb {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 面包屑每一级默认灰色；.current 表示当前目录，用亮色突出。 */
+.breadcrumb .crumb { color: var(--text-dim); cursor: pointer; padding: 2px; }
+.breadcrumb .crumb.current { color: var(--text); }
+.breadcrumb .sep { color: var(--text-dim); margin: 0 2px; }
+
+/* 标题栏服务计时条 */
+/* 横向 flex 居中排列“本次上线 · 已提供服务”。 */
+.usage-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+/* 时间数字用等宽数字，避免逐秒刷新时左右抖动。 */
+.usage-bar b {
+  color: var(--accent2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+.usage-bar .dot { color: var(--border); }
+
+/*
+  图标按钮（返回/搜索/视图/账户/关闭）：
+  固定 40x40 点击区域，inline-flex 让 emoji 居中。
+  flex-shrink:0 防止在窄屏被压缩变形。
+*/
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  font-size: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+.icon-btn:active { background: var(--card-hover); }
+/* 返回箭头“‹”字形较细，单独放大一点视觉更平衡。 */
+#btnBack { font-size: 26px; padding-bottom: 4px; }
+
+/*
+  路径栏：显示完整路径的小胶囊。
+  flex-wrap:wrap 让过长路径在窄屏换行，而不是溢出。
+*/
+.pathbar {
+  padding: 10px 14px 2px;
+  font-size: 12px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* 路径文字超长时用省略号，悬停可通过 title 看完整路径（当前未设置）。 */
+.pathbar .path-chip {
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  max-width: 250px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 搜索栏：输入框 flex:1 自动占满，右侧保留关闭按钮。 */
+.searchbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+}
+.searchbar input {
+  flex: 1;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 21px;
+  border: 1px solid var(--border);
+  background: rgba(30, 41, 59, 0.7);
+  color: var(--text);
+  font-size: 15px;
+  outline: none;
+}
+.searchbar input:focus { border-color: var(--accent); }
+
+/*
+  主内容区：
+  flex:1 撑满页头以下的剩余高度；
+  max-width:1000px + margin:0 auto 在宽屏居中，移动端自适应；
+  底部留 90px，防止最后一行被固定元素/手机安全区遮住。
+*/
+.main {
+  flex: 1;
+  padding: 8px 12px 90px;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+/*
+  空状态与加载状态共用样式：居中、上下留白较大，
+  提示文字用次要颜色，避免喧宾夺主。
+  （加载转圈的动画在文件后半部分的 .spinner 中定义。）
+*/
+.empty, .loading {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-dim);
+}
+.empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+/* ---------- 目录卡片 ---------- */
+/*
+  文件夹区域使用 CSS Grid（二维网格布局）：
+  repeat(auto-fill, minmax(150px, 1fr)) 表示“尽可能多地自动填充列，
+  每列最小 150px、最大平分剩余空间（1fr）”。
+  效果：宽屏自动多列，窄屏自动减少列数，无需写媒体查询。
+*/
+.dirs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 6px;
+}
+/*
+  目录卡片：纵向 flex（图标在上、名称、说明依次排列）。
+  overflow:hidden 防止长名称撑破圆角。
+  :active 时缩小 3% 并加深背景，提供点击反馈（移动端没有 hover）。
+*/
+.dir-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 0.1s, background 0.15s;
+  overflow: hidden;
+  backdrop-filter: blur(6px);
+}
+.dir-card:active { transform: scale(0.97); background: var(--card-hover); }
+.dir-card .dir-icon { font-size: 34px; line-height: 1; }
+/* 单行省略的三件套：nowrap + hidden + ellipsis。 */
+.dir-card .dir-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dir-card .dir-count { font-size: 11px; color: var(--text-dim); }
+
+/* ---------- 文件网格 ---------- */
+/*
+  移动端默认 3 列等宽网格（1fr 表示平分剩余空间）。
+  aspect-ratio:1/1 让每个格子保持正方形，图片不会变形。
+*/
+.files-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+/*
+  文件格子：position:relative 作为内部绝对定位元素的参照；
+  overflow:hidden 裁剪超出圆角的内容。
+*/
+.file-grid-item {
+  position: relative;
+  background: var(--card);
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--border);
+}
+/*
+  object-fit:cover 让缩略图填满方块并裁剪多余部分（不变形），
+  类似 Java 图片缩放中的“裁切填充”。
+*/
+.file-grid-item .thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 非图片文件用 flex 居中显示大号 emoji 图标。 */
+.file-grid-item .file-icon {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+}
+/*
+  文件名覆盖在图片底部：
+  position:absolute + left/right/bottom:0 贴住底边；
+  背景用“透明 -> 黑色”的渐变，保证白字在任何图片上都可读。
+  这种“渐变蒙层”比纯色块更自然。
+*/
+.file-grid-item .name {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: 14px 6px 4px;
+  font-size: 11px;
+  color: #fff;
+  background: linear-gradient(transparent, rgba(0,0,0,0.75));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* GIF 角标：绝对定位到右上角。 */
+.file-grid-item .badge {
+  position: absolute;
+  top: 6px; right: 6px;
+  background: rgba(0,0,0,0.55);
+  color: #fff;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+
+/* ---------- 文件列表 ---------- */
+/* 纵向 flex，一行一个文件；gap 控制行间距。 */
+.files-list { display: flex; flex-direction: column; gap: 6px; }
+/*
+  文件行：横向 flex。
+  min-width:0 很重要：flex 子项默认最小宽度为 auto，长文件名会把
+  整行撑破；设为 0 后 f-info 才能正确收缩并触发省略号。
+*/
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  transition: background 0.15s;
+}
+.file-row:active { background: var(--card-hover); }
+/* 图标固定宽度且不收缩，保证多行对齐。 */
+.file-row .f-icon { font-size: 26px; width: 34px; text-align: center; flex-shrink: 0; }
+/* 信息区占据剩余宽度，并允许内部文字收缩。 */
+.file-row .f-info { flex: 1; min-width: 0; }
+.file-row .f-name {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-row .f-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+/* 操作区固定宽度，不被压缩。 */
+.file-row .f-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.file-row .f-actions .icon-btn {
+  width: 34px; height: 34px; font-size: 16px;
+  background: var(--card-hover); border-radius: 9px;
+}
+.file-row .f-actions .icon-btn:active { background: var(--accent); color: #fff; }
+
+/*
+  区块标题（“文件夹 (n)”“文件 (n)”等）：
+  flex + ::after 生成一条自动延伸的细横线，填充标题右侧空白，
+  这是常见的“标题 + 分割线”写法。
+*/
+.section-title {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 14px 2px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.section-title::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+/* ---------- 预览弹层 ---------- */
+/*
+  预览层：固定铺满视口，z-index:200（在主界面之上、弹窗之下），
+  近黑色背景让媒体内容更突出。
+  纵向 flex：顶部标题栏、中间内容（flex:1）、底部操作栏。
+*/
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0,0,0,0.95);
+  display: flex;
+  flex-direction: column;
+}
+/* 顶部栏：两端对齐（标题靠左、关闭按钮靠右）。 */
+.overlay-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: rgba(0,0,0,0.5);
+}
+/* 标题占剩余宽度并单行省略，避免长文件名挤走关闭按钮。 */
+.overlay-title {
+  font-size: 14px;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  margin-right: 8px;
+}
+/*
+  内容区：flex:1 撑满上下栏之间的空间；
+  flex 居中让图片/播放器居中显示。
+  overflow:hidden 防止媒体溢出遮住标题栏。
+*/
+.overlay-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+/*
+  图片使用 contain（完整显示、可能留黑边），而不是 cover（裁剪填满）。
+  预览时“看全”比“填满”更重要。
+*/
+.overlay-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.overlay-body video { width: 100%; height: 100%; background: #000; }
+.overlay-body audio { width: 86%; margin: 0 auto; }
+/*
+  文本预览：white-space:pre-wrap 保留源码中的换行和空格，
+  同时允许自动换行；word-break:break-all 让超长无空格字符串也能断行。
+*/
+.overlay-body .text-view {
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  overflow: auto;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: #dde3f0;
+  background: #0b1020;
+}
+/* 底部操作栏：按钮居中排列。 */
+.overlay-actions {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  justify-content: center;
+  background: rgba(0,0,0,0.5);
+}
+/*
+  预览页操作按钮：flex:1 平分宽度，但有 max-width 限制，
+  两个按钮不会在大屏上拉得过分宽。
+  text-decoration:none 去掉链接默认下划线（下载按钮其实是 <a>）。
+*/
+.btn {
+  flex: 1;
+  max-width: 200px;
+  height: 42px;
+  border: none;
+  border-radius: 21px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--gradient);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.btn:active { transform: scale(0.96); }
+/* 下载按钮用较暗的样式，与“新窗口播放”的主渐变区分主次。 */
+.btn.download { background: var(--card-hover); border: 1px solid var(--border); }
+
+/* ---------- 搜索结果 ---------- */
+/* 与文件列表行类似：横向 flex，图标 + 信息 + 箭头。 */
+.search-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  transition: background 0.15s;
+}
+.search-result:active { background: var(--card-hover); }
+.search-result .sr-icon { font-size: 24px; flex-shrink: 0; }
+/* min-width:0 让文件名/路径可以正确省略，而不是撑破容器。 */
+.search-result .sr-info { flex: 1; min-width: 0; }
+.search-result .sr-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-result .sr-path {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+.search-result .sr-arrow { color: var(--text-dim); font-size: 18px; }
+
+/* ---------- Toast ---------- */
+/*
+  轻提示：固定定位在屏幕底部居中。
+  left:50% 先把左边缘放到中线，再用 translateX(-50%) 向左移动自身
+  一半宽度，从而真正水平居中（只写 left:50% 会偏右）。
+  z-index:500 高于弹窗（400），确保提示始终可见。
+*/
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  background: rgba(30, 41, 59, 0.96);
+  color: #fff;
+  padding: 11px 22px;
+  border-radius: 24px;
+  font-size: 14px;
+  z-index: 500;
+  box-shadow: var(--shadow);
+  max-width: 86%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--border);
+}
+
+/*
+  加载转圈：
+  先画一个圆形边框，只把“上边框”染成强调色，
+  再让它无限旋转（linear 匀速、infinite 无限循环），
+  视觉上就像一个转动的缺口圆环。
+*/
+.spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  margin: 0 auto 12px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* WebKit 浏览器的滚动条定制：更细、更低调。 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/*
+  媒体查询：当视口宽度 >= 720px（平板/桌面）时应用大屏样式。
+  移动端优先：默认样式先照顾小屏，再用 min-width 逐步增强。
+  这里把文件网格从 3 列增加到 5 列，并加大登录卡片内边距。
+*/
+@media (min-width: 720px) {
+  .files-grid { grid-template-columns: repeat(5, 1fr); }
+  .auth-card { padding: 36px 32px 26px; }
+}
+
+/* ============================================================
+   Java 版新增：扫码提示、访客提示、设备暂停全屏遮罩
+   ============================================================ */
+
+/*
+  登录页的“扫码免密登录”提示块：
+  浅青色虚线边框 + 半透明底色，与普通表单区分开。
+  align-items:flex-start 让图标与多行文字顶部对齐。
+  drop-shadow 给 emoji 图标加一层柔和的青色发光。
+*/
+.qr-tip {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding: 11px 12px;
+  border: 1px dashed rgba(34, 211, 238, 0.35);
+  border-radius: 12px;
+  background: rgba(34, 211, 238, 0.07);
+  text-align: left;
+}
+.qr-tip-icon {
+  font-size: 24px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 8px rgba(34, 211, 238, 0.35));
+}
+/* 行高 1.65 让多行小字更易读。 */
+.qr-tip-text {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-dim);
+}
+.qr-tip-text b { color: var(--accent2); }
+
+/* 账户面板中的访客说明块：青色边框 + 青色文字，提示“免密访客”。 */
+.guest-tip {
+  margin: 4px 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.24);
+  color: var(--accent2);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
+}
+/*
+  设备暂停遮罩：
+  z-index:900 是整个页面最高层（除 Toast 外），确保盖住预览、弹窗等。
+  同样用 fixed + inset:0 铺满视口，flex 居中显示提示卡片。
+  背景模糊让用户明确感知“页面被冻结”，无法继续操作。
+*/
+.paused-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(8, 13, 25, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+/* 暂停提示卡片：黄色系边框暗示“警告/暂停”，而不是错误。 */
+.paused-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 30px 24px;
+  border-radius: 20px;
+  background: rgba(23, 33, 56, 0.96);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.paused-icon {
+  font-size: 52px;
+  line-height: 1;
+  margin-bottom: 14px;
+  filter: drop-shadow(0 6px 16px rgba(251, 191, 36, 0.35));
+}
+.paused-card h2 {
+  font-size: 19px;
+  color: var(--warn);
+  margin-bottom: 10px;
+}
+.paused-card p {
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.7;
+}
+/* 次要说明文字：再降低一点透明度，形成信息层级。 */
+.paused-hint {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-dim);
+  opacity: 0.8;
+}

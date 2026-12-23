@@ -1,0 +1,9 @@
+<component name="libraryTable">
+  <library name="zxing-core-3.5.4">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/V1.0.0/lib/zxing-core-3.5.3.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>
